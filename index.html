@@ -403,10 +403,40 @@
 
     footer {
       margin-top: 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
       font-size: 0.78rem;
       color: rgba(224, 242, 254, 0.68);
       text-align: center;
       line-height: 1.5;
+    }
+
+    .visit-counter {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+      color: #bae6fd;
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+
+    .visit-counter svg {
+      color: var(--marista-cyan);
+      flex-shrink: 0;
+    }
+
+    .visit-counter strong {
+      color: #ffffff;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
 
     @media (max-width: 440px) {
@@ -441,7 +471,7 @@
     <header class="hero">
       <div class="avatar-ring">
         <div class="avatar">
-          <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADICAIAAAAiOjnJAABalklEQVR4nO2dd5gcxbW3T1V1nhw3r7Ra5YSQkECJaJFzNsZgDA4XY+OIP2djDA5gwAkMmGwyJpmcRBBICOWcVyutNkxOnbuqvj9mVxLJ5trai7XM+/SjZzQ7M11d/etTp6pOnULorBvgfwPn/H/1+RqfTvAnXYAaQ5OasGoMCjVh1RgUasKqMSjUhFVjUKgJq8agUBNWjUGhJqwag0JNWDUGhZqwagwKNWHVGBRqwqoxKNSEVWNQqAmrxqBQE1aNQaEmrBqDQk1YNQaFmrBqDAo1YdUYFGrCqjEo1IRVY1CoCavGoFATVo1BoSasGoNCTVg1BoWasGoMCjVh1RgUasKqMSjUhFVjUKgJq8agUBNWjUGhJqwag0JNWDUGhZqwagwKNWHVGBRqwqoxKNSEVWNQqAmrxqBQE1aNQaEmrBqDQk1YNQaFmrBqDAo1YdUYFGrCqjEo1IRVY1CoCavGoFATVo1BoSasGoNCTVg1BoX/DwqhzLNwIpJXAAAAAElFTkSuQmCC" alt="Colégio Marista São Luís" />
+          <img src="marista.png" alt="Colégio Marista São Luís" />
         </div>
       </div>
       <div class="school-chip">
@@ -657,7 +687,14 @@
     </div>
 
     <footer>
-      Colégio Marista São Luís • Tecnologias Educacionais
+      <div class="visit-counter" id="visitCounterBox" aria-live="polite">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <span>Total de acessos: <strong id="visitCount">...</strong></span>
+      </div>
+      <span>Colégio Marista São Luís • Tecnologias Educacionais</span>
     </footer>
   </main>
 
@@ -670,6 +707,48 @@
         link.setAttribute('rel', 'noopener noreferrer');
       }
     });
+
+    // Contador global de acessos (compatível com GitHub Pages estático)
+    (function initVisitCounter() {
+      const countEl = document.getElementById('visitCount');
+      const boxEl = document.getElementById('visitCounterBox');
+      const namespace = 'labmovel-tesaoluis-marista';
+      const key = 'acessos-pagina-principal';
+      const sessionFlag = 'tesaoluis_counted_session';
+
+      const alreadyCounted = sessionStorage.getItem(sessionFlag) === '1';
+      const endpoint = alreadyCounted
+        ? `https://api.counterapi.dev/v1/${namespace}/${key}`
+        : `https://api.counterapi.dev/v1/${namespace}/${key}/up`;
+
+      fetch(endpoint)
+        .then((res) => {
+          if (!res.ok) throw new Error('Falha ao consultar contador');
+          return res.json();
+        })
+        .then((data) => {
+          const total = typeof data.count === 'number' ? data.count : 0;
+          countEl.textContent = total.toLocaleString('pt-BR');
+          if (!alreadyCounted) {
+            sessionStorage.setItem(sessionFlag, '1');
+          }
+        })
+        .catch(() => {
+          // Fallback discreto caso bloqueador de rede impeça a requisição externa
+          const localKey = 'tesaoluis_local_visits';
+          let localTotal = parseInt(localStorage.getItem(localKey) || '0', 10);
+          if (!alreadyCounted) {
+            localTotal += 1;
+            localStorage.setItem(localKey, String(localTotal));
+            sessionStorage.setItem(sessionFlag, '1');
+          }
+          if (localTotal > 0) {
+            countEl.textContent = localTotal.toLocaleString('pt-BR');
+          } else {
+            boxEl.style.display = 'none';
+          }
+        });
+    })();
   </script>
 </body>
 </html>
