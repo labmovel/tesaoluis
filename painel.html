@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel de Inscrições — Interno vs. Externo e por Série</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --interno: #2563eb;
+      --externo: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    button {
+      background: var(--interno);
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { opacity: 0.92; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .kpi {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .kpi .label { color: var(--muted); font-size: 0.85rem; }
+    .kpi .value { font-size: 2rem; font-weight: 700; margin-top: 4px; }
+    .charts {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 20px;
+    }
+    @media (max-width: 820px) {
+      .charts { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .card h2 {
+      margin: 0 0 16px;
+      font-size: 1.1rem;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 300px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Painel de Inscrições</h1>
+        <div class="subtitle" id="status">Carregando dados...</div>
+      </div>
+      <button onclick="carregarDados()">Atualizar agora</button>
+    </header>
+
+    <section class="kpis">
+      <div class="kpi">
+        <div class="label">Total de inscritos</div>
+        <div class="value" id="kpiTotal">0</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Internos</div>
+        <div class="value" id="kpiInterno" style="color: var(--interno);">0</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Externos</div>
+        <div class="value" id="kpiExterno" style="color: var(--externo);">0</div>
+      </div>
+    </section>
+
+    <section class="charts">
+      <div class="card">
+        <h2>Público (Interno vs. Externo)</h2>
+        <div class="chart-wrap">
+          <canvas id="graficoPublico"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Inscritos por Série (Interno e Externo)</h2>
+        <div class="chart-wrap">
+          <canvas id="graficoSerie"></canvas>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let chartPublico = null;
+    let chartSerie = null;
+
+    function normalizarPublico(valor) {
+      const txt = String(valor || '').trim().toLowerCase();
+      if (txt.includes('interno')) return 'Interno';
+      if (txt.includes('externo')) return 'Externo';
+      return 'Não informado';
+    }
+
+    async function carregarDados() {
+      const statusEl = document.getElementById('status');
+      statusEl.textContent = 'Atualizando dados...';
+
+      try {
+        const resp = await fetch('dados.json?t=' + Date.now());
+        if (!resp.ok) throw new Error('Erro ao carregar dados.json');
+        const dados = await resp.json();
+
+        let totalInterno = 0;
+        let totalExterno = 0;
+        const porSerie = {};
+
+        for (const item of dados) {
+          const serie = String(item.serie || 'Não informado').trim();
+          const publico = normalizarPublico(item.publico);
+
+          if (!porSerie[serie]) porSerie[serie] = { Interno: 0, Externo: 0 };
+
+          if (publico === 'Interno') {
+            totalInterno++;
+            porSerie[serie].Interno++;
+          } else if (publico === 'Externo') {
+            totalExterno++;
+            porSerie[serie].Externo++;
+          }
+        }
+
+        document.getElementById('kpiTotal').textContent = dados.length;
+        document.getElementById('kpiInterno').textContent = totalInterno;
+        document.getElementById('kpiExterno').textContent = totalExterno;
+
+        const labelsSeries = Object.keys(porSerie).sort();
+        const serieInterno = labelsSeries.map(s => porSerie[s].Interno);
+        const serieExterno = labelsSeries.map(s => porSerie[s].Externo);
+
+        if (chartPublico) chartPublico.destroy();
+        chartPublico = new Chart(document.getElementById('graficoPublico'), {
+          type: 'doughnut',
+          data: {
+            labels: ['Interno', 'Externo'],
+            datasets: [{
+              data: [totalInterno, totalExterno],
+              backgroundColor: ['#2563eb', '#f59e0b'],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+
+        if (chartSerie) chartSerie.destroy();
+        chartSerie = new Chart(document.getElementById('graficoSerie'), {
+          type: 'bar',
+          data: {
+            labels: labelsSeries,
+            datasets: [
+              {
+                label: 'Interno',
+                data: serieInterno,
+                backgroundColor: '#2563eb',
+                borderRadius: 6
+              },
+              {
+                label: 'Externo',
+                data: serieExterno,
+                backgroundColor: '#f59e0b',
+                borderRadius: 6
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { stacked: true },
+              y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+            },
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+
+        const agora = new Date().toLocaleTimeString('pt-BR');
+        statusEl.textContent = 'Última leitura às ' + agora + ' (atualiza a cada 30s)';
+      } catch (err) {
+        statusEl.textContent = 'Erro ao ler dados.json — verifique se o arquivo existe e está em formato JSON válido.';
+        console.error(err);
+      }
+    }
+
+    carregarDados();
+    setInterval(carregarDados, 30000);
+  </script>
+</body>
+</html>
